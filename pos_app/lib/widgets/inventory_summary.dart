@@ -30,6 +30,40 @@ class _InventoryCard extends StatelessWidget {
   }
 }
 
+/// [items] split in "Con existencias" and "Sin existencias" by their current
+/// [quantity], keeping the order. A section without items is left out.
+List<Widget> _stockSections<T>(
+  List<T> items, {
+  required double Function(T item) quantity,
+  required List<Widget> Function(T item) row,
+}) {
+  bool hasStock(T item) => roundQuantity(quantity(item)) > 0;
+  List<Widget> section(String title, String key, MaterialColor color, List<T> items) => [
+        if (items.isNotEmpty) ...[
+          Container(
+            margin: const EdgeInsets.only(top: 8, bottom: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(color: color.shade50, borderRadius: BorderRadius.circular(6)),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text('$title (${items.length})',
+                      key: Key(key), style: TextStyle(fontWeight: FontWeight.bold, color: color.shade800)),
+                ),
+                Text('Existencia', style: TextStyle(fontSize: 12, color: color.shade800)),
+              ],
+            ),
+          ),
+          for (final item in items) ...row(item),
+        ],
+      ];
+  return [
+    ...section('Con existencias', 'inventory-in-stock-title', Colors.green, items.where(hasStock).toList()),
+    ...section('Sin existencias', 'inventory-no-stock-title', Colors.red,
+        items.where((item) => !hasStock(item)).toList()),
+  ];
+}
+
 /// Downloads the catalog and refreshes the caja. Always optional: an error is
 /// shown here (a snack bar would cover the button that opens the caja) and
 /// nothing typed on the screen is lost.
@@ -140,33 +174,36 @@ class HeldInventoryCard extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         const _DownloadCatalogButton(),
-        const Divider(),
-        for (final product in products)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              children: [
-                Expanded(child: _ProductLabel(name: product.name, detail: product.code)),
-                const SizedBox(width: 8),
-                Text(
-                  '${formatQuantity(product.stock)} ${product.unidadMedida ?? 'UN'}',
-                  key: Key('inventory-${product.id}-stock'),
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: product.stock > 0 ? Colors.green.shade800 : Colors.red.shade700,
-                  ),
-                ),
-              ],
+        ..._stockSections(products, quantity: (product) => product.stock, row: (product) => [_row(product), const Divider(height: 1)]),
+      ],
+    );
+  }
+
+  Widget _row(Product product) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+      child: Row(
+        children: [
+          Expanded(child: _ProductLabel(name: product.name, detail: product.code)),
+          const SizedBox(width: 8),
+          Text(
+            '${formatQuantity(product.stock)} ${product.unidadMedida ?? 'UN'}',
+            key: Key('inventory-${product.id}-stock'),
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: product.stock > 0 ? Colors.green.shade800 : Colors.red.shade700,
             ),
           ),
-      ],
+        ],
+      ),
     );
   }
 }
 
 /// Inicial, Vendido, Entradas/ajustes and Actual per product of [session].
 /// Without a known opening inventory it says why instead of showing zeros.
-/// Keys: `inventory-<id>-initial|sold|adjustment|current`.
+/// The current stock is on the right; a product that did not move has no detail.
+/// Keys: `inventory-<id>-current`, and `-initial|sold|adjustment` when it moved.
 class InventoryMovementCard extends StatelessWidget {
   final CashSession session;
 
@@ -199,43 +236,61 @@ class InventoryMovementCard extends StatelessWidget {
           ? _buildUnknown()
           : lines.isEmpty
               ? const [Text('El almacén no tiene productos.', key: Key('inventory-empty'))]
-              : [
-                  _cells(
-                    ['Inicial', 'Vendido', 'Entradas/ajustes', 'Actual'],
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey.shade700),
-                  ),
-                  for (final line in lines) ...[
-                    const Divider(height: 12),
-                    _ProductLabel(name: line.name, detail: '${line.code} · ${line.unidadMedida ?? 'UN'}'),
-                    const SizedBox(height: 2),
-                    _cells(
-                      [
-                        formatQuantity(line.initial),
-                        formatQuantity(line.sold),
-                        '${line.adjustment > 0 ? '+' : ''}${formatQuantity(line.adjustment)}',
-                        formatQuantity(line.current),
-                      ],
-                      id: line.productId,
-                    ),
-                  ],
-                ],
+              : _stockSections(lines, quantity: (line) => line.current, row: _rows),
     );
   }
 
-  static Widget _cells(List<String> values, {String? id, TextStyle? style}) {
-    const names = ['initial', 'sold', 'adjustment', 'current'];
-    return Row(
-      children: [
-        for (var i = 0; i < values.length; i++)
-          Expanded(
-            flex: i == 2 ? 3 : 2,
-            child: Text(values[i],
-                key: id == null ? null : Key('inventory-$id-${names[i]}'),
-                textAlign: TextAlign.end,
-                style: style),
-          ),
-      ],
-    );
+  /// Name and current stock; below, the labelled movement that explains it.
+  static List<Widget> _rows(InventoryLine line) {
+    final id = line.productId;
+    final moved = line.sold != 0 || line.adjustment != 0;
+    final color = line.current > 0 ? Colors.green.shade800 : Colors.red.shade700;
+    final muted = TextStyle(fontSize: 12, color: Colors.grey.shade700);
+    Widget value(String label, String name, String text) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label, style: muted),
+            const SizedBox(width: 4),
+            Text(text,
+                key: Key('inventory-$id-$name'),
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+          ],
+        );
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: _ProductLabel(name: line.name, detail: line.code)),
+                const SizedBox(width: 8),
+                Text(formatQuantity(line.current),
+                    key: Key('inventory-$id-current'),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color)),
+                const SizedBox(width: 4),
+                Text(line.unidadMedida ?? 'UN', style: TextStyle(fontSize: 12, color: color)),
+              ],
+            ),
+            const SizedBox(height: 2),
+            if (moved)
+              Wrap(
+                spacing: 14,
+                children: [
+                  value('Inicial', 'initial', formatQuantity(line.initial)),
+                  value('Vendido', 'sold', formatQuantity(line.sold)),
+                  value('Entradas/ajustes', 'adjustment',
+                      '${line.adjustment > 0 ? '+' : ''}${formatQuantity(line.adjustment)}'),
+                ],
+              )
+            else
+              Text('Sin movimiento', style: muted),
+          ],
+        ),
+      ),
+      const Divider(height: 1),
+    ];
   }
 }
 

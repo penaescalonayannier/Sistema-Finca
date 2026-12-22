@@ -110,8 +110,10 @@ class CashSummaryCard extends StatelessWidget {
   }
 }
 
-/// Expected bills and coins; with a count, also counted and difference.
-/// Cell keys: `caja-row-<bill|coins>-expected|counted|difference`.
+/// Expected bills and coins. Quantities of bills and money never share a
+/// column: without a count each bill shows its quantity and its amount; with a
+/// count, the bills are compared first and the money in its own block below.
+/// Cell keys: `caja-row-<bill|bills|coins|total>-expected|counted|difference|amount`.
 class CashBreakdownTable extends StatelessWidget {
   final Map<int, int> expectedBills;
   final double expectedCoins;
@@ -133,74 +135,158 @@ class CashBreakdownTable extends StatelessWidget {
       for (final d in denominaciones.reversed)
         if ((expectedBills[d] ?? 0) != 0 || (counted?[d] ?? 0) != 0) d,
     ];
-    final coins = countedCoins ?? 0;
-    final coinsDifference = (toCents(coins) - toCents(expectedCoins)) / 100;
-
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Table(
-          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _row(['Billete', 'Esperado', if (counted != null) ...['Contado', 'Diferencia']], header: true),
-            for (final d in bills)
-              _row(
-                [
-                  '\$$d',
-                  '${expectedBills[d] ?? 0}',
-                  if (counted != null) ...[
-                    '${counted[d] ?? 0}',
-                    _signed((counted[d] ?? 0) - (expectedBills[d] ?? 0)),
-                  ],
-                ],
-                id: '$d',
-                differs: counted != null && (counted[d] ?? 0) != (expectedBills[d] ?? 0),
+            if (counted == null) ..._expectedOnly(bills) else ..._compared(bills, counted),
+            if (bills.any((d) => (expectedBills[d] ?? 0) < 0))
+              const _TableNote(
+                'Una cantidad negativa indica que se entregaron de vuelto más billetes de los registrados en caja.',
+                key: Key('caja-negative-note'),
               ),
-            _row(
-              [
-                'Monedas',
-                formatMoney(expectedCoins),
-                if (counted != null) ...[
-                  formatMoney(coins),
-                  '${coinsDifference > 0 ? '+' : ''}${formatMoney(coinsDifference)}',
-                ],
-              ],
-              id: 'coins',
-              differs: counted != null && toCents(coinsDifference) != 0,
-            ),
           ],
         ),
       ),
     );
   }
 
-  static String _signed(int value) => value > 0 ? '+$value' : '$value';
+  List<Widget> _expectedOnly(List<int> bills) => [
+        const _TableTitle('Dinero que debe haber'),
+        _table([
+          _row(['Billete', 'Cantidad', 'Importe'], header: true),
+          for (final d in bills)
+            _row(
+              ['\$$d', '${expectedBills[d] ?? 0}', formatMoney(d * (expectedBills[d] ?? 0).toDouble())],
+              keys: ['caja-row-$d-label', 'caja-row-$d-expected', 'caja-row-$d-amount'],
+            ),
+          _row(['Monedas', '', formatMoney(expectedCoins)], keys: [null, null, 'caja-row-coins-expected']),
+          _row(['Total', '', formatMoney(billsAmount(expectedBills) + expectedCoins)],
+              keys: [null, null, 'caja-row-total-expected'], total: true),
+        ]),
+      ];
 
-  static TableRow _row(List<String> cells, {String? id, bool header = false, bool differs = false}) {
-    const names = ['label', 'expected', 'counted', 'difference'];
+  List<Widget> _compared(List<int> bills, Map<int, int> counted) {
+    final expectedAmount = billsAmount(expectedBills);
+    final countedAmount = billsAmount(counted);
+    final coins = countedCoins ?? 0;
+    final squares = toCents(countedAmount + coins) == toCents(expectedAmount + expectedCoins);
+    final billsDiffer = bills.any((d) => (counted[d] ?? 0) != (expectedBills[d] ?? 0));
+    return [
+      if (bills.isNotEmpty) ...[
+        const _TableTitle('Cantidad de billetes'),
+        _table([
+          _row(['Billete', 'Debe haber', 'Contado', 'Diferencia'], header: true),
+          for (final d in bills) _billRow(d, expectedBills[d] ?? 0, counted[d] ?? 0),
+        ]),
+        const SizedBox(height: 16),
+      ],
+      const _TableTitle('Dinero'),
+      _table([
+        _row(['', 'Debe haber', 'Contado', 'Diferencia'], header: true),
+        _moneyRow('Billetes', 'bills', expectedAmount, countedAmount),
+        _moneyRow('Monedas', 'coins', expectedCoins, coins),
+        _moneyRow('Total', 'total', expectedAmount + expectedCoins, countedAmount + coins, total: true),
+      ]),
+      if (squares && billsDiffer)
+        const _TableNote(
+          'El dinero cuadra. Solo cambia con qué billetes está formado.',
+          key: Key('caja-bills-differ-note'),
+        ),
+    ];
+  }
+
+  static List<String> _keys(String id) =>
+      [for (final name in const ['label', 'expected', 'counted', 'difference']) 'caja-row-$id-$name'];
+
+  static TableRow _billRow(int bill, int expected, int counted) {
+    final difference = counted - expected;
+    return _row(['\$$bill', '$expected', '$counted', '${difference > 0 ? '+' : ''}$difference'],
+        keys: _keys('$bill'), differs: difference != 0);
+  }
+
+  static TableRow _moneyRow(String label, String id, double expected, double counted, {bool total = false}) {
+    final cents = toCents(counted) - toCents(expected);
+    return _row(
+      [label, formatMoney(expected), formatMoney(counted), '${cents > 0 ? '+' : ''}${formatMoney(cents / 100)}'],
+      keys: _keys(id),
+      differs: cents != 0,
+      total: total,
+    );
+  }
+
+  static Widget _table(List<TableRow> rows) => Table(
+        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        columnWidths: const {0: FlexColumnWidth(0.8)},
+        children: rows,
+      );
+
+  /// The last of four cells is the difference, highlighted when it [differs].
+  static TableRow _row(
+    List<String> cells, {
+    List<String?>? keys,
+    bool header = false,
+    bool differs = false,
+    bool total = false,
+  }) {
     return TableRow(
+      decoration: BoxDecoration(
+        color: total ? Colors.grey.shade100 : null,
+        border: Border(bottom: BorderSide(color: header ? Colors.grey.shade400 : Colors.grey.shade200)),
+      ),
       children: [
         for (var i = 0; i < cells.length; i++)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
-            child: Text(
-              cells[i],
-              key: id == null ? null : Key('caja-row-$id-${names[i]}'),
-              textAlign: i == 0 ? TextAlign.start : TextAlign.end,
-              style: TextStyle(
-                fontSize: header ? 12 : 14,
-                fontWeight: header || i == 0 ? FontWeight.bold : FontWeight.normal,
-                color: header
-                    ? Colors.grey.shade700
-                    : differs && i == 3
-                        ? Colors.orange.shade900
-                        : null,
+          // A FittedBox cannot lay out an empty text.
+          if (cells[i].isEmpty) const SizedBox.shrink() else Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+            // Large amounts shrink instead of wrapping in the middle of a number.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: i == 0 ? Alignment.centerLeft : Alignment.centerRight,
+              child: Text(
+                cells[i],
+                key: keys?[i] == null ? null : Key(keys![i]!),
+                style: TextStyle(
+                  fontSize: header ? 12 : 14,
+                  fontWeight: header || total || i == 0 ? FontWeight.bold : FontWeight.normal,
+                  color: header
+                      ? Colors.grey.shade700
+                      : differs && i == 3
+                          ? Colors.orange.shade900
+                          : null,
+                ),
               ),
             ),
           ),
       ],
     );
   }
+}
+
+class _TableTitle extends StatelessWidget {
+  final String text;
+
+  const _TableTitle(this.text);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+      );
+}
+
+class _TableNote extends StatelessWidget {
+  final String text;
+
+  const _TableNote(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(text, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+      );
 }
 
 /// "Cuadra", "Sobrante $x" or "Faltante $x".

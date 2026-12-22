@@ -120,8 +120,8 @@ void main() {
       }
       throw TestFailure('Catalog not downloaded');
     }();
-    await mustSee(find.byKey(Key('inventory-$harinaId-initial')));
-    final initial = double.parse(text('inventory-$harinaId-initial'));
+    await mustSee(find.byKey(Key('inventory-$harinaId-current')));
+    final initial = double.parse(text('inventory-$harinaId-current'));
     await tap(find.byType(BackButton));
     await mustSee(find.byType(ProductCard));
 

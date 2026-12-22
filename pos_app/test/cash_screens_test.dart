@@ -228,6 +228,8 @@ void main() {
       expect(textOf(tester, 'inventory-value'), '\$400.00');
       expect(textOf(tester, 'inventory-p1-stock'), '10 UN');
       expect(textOf(tester, 'inventory-p2-stock'), '0 LB');
+      expect(textOf(tester, 'inventory-in-stock-title'), 'Con existencias (1)');
+      expect(textOf(tester, 'inventory-no-stock-title'), 'Sin existencias (1)');
     });
 
     testWidgets('without a catalog: a failed download keeps the count and the caja opens', (tester) async {
@@ -251,7 +253,7 @@ void main() {
       _serve(_catalogReply);
       await tapKey(tester, 'inventory-download');
       expect(find.byKey(const Key('inventory-pending')), findsNothing);
-      expect(textOf(tester, 'inventory-afp-1-initial'), '6');
+      expect(textOf(tester, 'inventory-afp-1-current'), '6');
     });
 
     testWidgets('with a catalog it can be refreshed before opening', (tester) async {
