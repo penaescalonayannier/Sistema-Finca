@@ -49,6 +49,10 @@ public class Producto {
     @Column(name = "price_comedor", nullable = false)
     private Double priceComedor;//Comedor
 
+    /** Optional unit cost price, used to compare cost against sales. */
+    @Column(name = "precio_costo")
+    private Double precioCosto;
+
     @Column(name = "stock", nullable = false)
     private Integer stock;
 
@@ -67,6 +71,7 @@ public class Producto {
         this.price = dto.getPrice();
         this.priceTrabajador = dto.getPriceTrabajador();
         this.priceComedor = dto.getPriceComedor();
+        this.precioCosto = dto.getPrecioCosto();
         this.stock = dto.getStock();
         this.active = dto.getActive();
         this.unidadMedida = dto.getUnidadMedida();
@@ -83,6 +88,7 @@ public class Producto {
                 .price(price)
                 .priceTrabajador(priceTrabajador)
                 .priceComedor(priceComedor)
+                .precioCosto(precioCosto)
                 .stock(stock)
                 .active(active)
                 .unidadMedida(unidadMedida)

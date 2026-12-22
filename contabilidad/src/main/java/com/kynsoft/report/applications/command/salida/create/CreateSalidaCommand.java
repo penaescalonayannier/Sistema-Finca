@@ -3,10 +3,12 @@ package com.kynsoft.report.applications.command.salida.create;
 import com.kynsoft.share.core.domain.bus.command.ICommand;
 import com.kynsoft.share.core.domain.bus.command.ICommandMessage;
 import com.kynsoft.report.domain.dto.DestinoSalida;
+import com.kynsoft.report.domain.dto.FormaPago;
 import com.kynsoft.report.domain.dto.ItemSalidaDto;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,6 +23,14 @@ public class CreateSalidaCommand implements ICommand {
     private UUID almacenFincaProductoId; // Optional: when creating from almacen view
     private String observaciones;
     private List<ItemSalidaDto> items;
+    /** Optional: local id of the originating POS sale (idempotency key). */
+    private String posId;
+    /** Optional: real date of the operation; defaults to now when null. */
+    private LocalDateTime fecha;
+    /** Optional: payment (cobro) of the POS checkout this salida belongs to. */
+    private UUID posCobroId;
+    private FormaPago formaPago;
+    private String referenciaPago;
 
     public CreateSalidaCommand(DestinoSalida destino, UUID fincaProductoId, UUID almacenFincaProductoId, String observaciones, List<ItemSalidaDto> items) {
         this.id = UUID.randomUUID();

@@ -33,12 +33,12 @@ El script realiza automáticamente, en este orden:
 2. Conserva fuera del código los archivos locales de conexión (`application*.properties`) y los `.env*` del frontend.
 3. Compila `share`, el backend y el frontend.
 4. Instala el JAR nuevo.
-5. Ejecuta con `psql` las migraciones de esquema antes de iniciar el sistema, incluidas `V20`–`V37`, `V38`–`V46` y `V47`–`V56`.
+5. Ejecuta con `psql` las migraciones de esquema antes de iniciar el sistema, incluidas `V20`–`V37`, `V38`–`V46`, `V47`–`V56` y `V57`–`V60`.
 6. Reinicia los servicios y consulta `http://127.0.0.1:9908/actuator/health`.
 
 Las migraciones nuevas son aditivas y no renumeran documentos históricos. V38 crea el catálogo, series y libro auditable de formas; V39 registra las formas iniciales; V40 da consecutivo visible a la entrega de documentos a Caja y a la entrega al Banco; V41 inicia las series desde los máximos históricos; y V42 incorpora el consecutivo visible de las formas de Caja y Banco. V17 y V18 dejan las existencias y cantidades de movimientos con precisión de cuatro decimales. Así, valores como `1.5` se conservan en productos de finca, almacenes, entradas, salidas, transferencias, vales y reportes.
 
-V46–V51 agregan el **Plan de Ingresos por Ventas** y sus datos mensuales. V52–V56 agregan el nomenclador de labores agrícolas y el registro de actividad, índice permisible y consumo de combustible en las salidas. Son cambios aditivos: no generan ni modifican movimientos históricos, facturas, caja ni asientos contables.
+V46–V51 agregan el **Plan de Ingresos por Ventas** y sus datos mensuales. V52–V56 agregan el nomenclador de labores agrícolas y el registro de actividad, índice permisible y consumo de combustible en las salidas. V57 agrega `salida.pos_id` (único) para que la sincronización del POS offline no duplique salidas al reintentar. V58 agrega el precio de costo opcional del producto y su copia en cada línea de salida; V59 y V60 agregan la forma de pago y el desglose de billetes de las ventas del POS. Son cambios aditivos: no generan ni modifican movimientos históricos, facturas, caja ni asientos contables.
 
 ## Después de actualizar
 

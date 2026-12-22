@@ -23,6 +23,7 @@ public class ProductoResponse implements IResponse {
     private Double price;
     private Double priceTrabajador;
     private Double priceComedor;
+    private Double precioCosto;
     private Integer stock;
     private Boolean active;
     private UnidadMedida unidadMedida;
@@ -36,6 +37,7 @@ public class ProductoResponse implements IResponse {
         this.price = dto.getPrice();
         this.priceTrabajador = dto.getPriceTrabajador();
         this.priceComedor = dto.getPriceComedor();
+        this.precioCosto = dto.getPrecioCosto();
         this.stock = dto.getStock();
         this.active = dto.getActive();
         this.unidadMedida = dto.getUnidadMedida();

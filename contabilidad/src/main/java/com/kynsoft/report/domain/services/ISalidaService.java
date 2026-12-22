@@ -10,6 +10,7 @@ import com.kynsoft.report.domain.dto.TipoSalida;
 import org.springframework.data.domain.Pageable;
 
 import java.util.List;
+import java.util.Optional;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -33,4 +34,7 @@ public interface ISalidaService {
     List<SalidaDto> findValesActivosPorFecha(LocalDate fecha);
 
     String generarNumero(TipoSalida tipo);
+
+    /** Returns the id of the salida created from the given POS sale, if any. */
+    Optional<UUID> findIdByPosId(String posId);
 }

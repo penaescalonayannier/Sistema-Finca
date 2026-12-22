@@ -25,6 +25,7 @@ public class UpdateProductoCommand implements ICommand {
     private Boolean active;
     private UnidadMedida unidadMedida;
     private TipoProducto tipoProducto;
+    private Double precioCosto;
 
     public static UpdateProductoCommand fromRequest(UpdateProductoRequest request, UUID id) {
         return new UpdateProductoCommand(
@@ -38,7 +39,8 @@ public class UpdateProductoCommand implements ICommand {
                 request.getStock(),
                 request.getActive(),
                 request.getUnidadMedida(),
-                request.getTipoProducto()
+                request.getTipoProducto(),
+                request.getPrecioCosto()
         );
     }
 

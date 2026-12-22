@@ -26,6 +26,8 @@ public class AlmacenFincaProductoResponse implements IResponse {
     private String productoCode;
     private String productoName;
     private Double productoPrice;
+    /** Read-only product cost price; null when the product has none. */
+    private Double productoPrecioCosto;
     private UnidadMedida unidadMedida;
     private Double stock;
     private Double stockMinimo;
@@ -47,6 +49,7 @@ public class AlmacenFincaProductoResponse implements IResponse {
         this.productoCode = dto.getProductoCode();
         this.productoName = dto.getProductoName();
         this.productoPrice = dto.getProductoPrice();
+        this.productoPrecioCosto = dto.getProductoPrecioCosto();
         this.unidadMedida = dto.getUnidadMedida();
         this.stock = dto.getStock();
         this.stockMinimo = dto.getStockMinimo();

@@ -31,6 +31,7 @@ public class ItemSalidaDto {
     private Double indiceConsumoPermisible;
     private Double cantidad;
     private Double precio;
+    private Double costo;
     private Boolean pagado;
 
     public static class ItemSalidaDtoBuilder {

@@ -60,6 +60,7 @@ public class UpdateProductoCommandHandler implements ICommandHandler<UpdateProdu
                 .price(finalPrice)
                 .priceTrabajador(finalPriceTrabajador)
                 .priceComedor(finalPriceComedor)
+                .precioCosto(command.getPrecioCosto() != null ? command.getPrecioCosto() : dto.getPrecioCosto())
                 .stock(finalStock)
                 .active(finalActive)
                 .unidadMedida(command.getUnidadMedida() != null ? command.getUnidadMedida() : dto.getUnidadMedida())

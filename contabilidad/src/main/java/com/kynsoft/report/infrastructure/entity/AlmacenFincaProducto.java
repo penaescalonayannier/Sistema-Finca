@@ -90,6 +90,8 @@ public class AlmacenFincaProducto {
                         ? fincaProducto.getProducto().getName() : null)
                 .productoPrice(fincaProducto != null && fincaProducto.getProducto() != null
                         ? fincaProducto.getProducto().getPrice() : null)
+                .productoPrecioCosto(fincaProducto != null && fincaProducto.getProducto() != null
+                        ? fincaProducto.getProducto().getPrecioCosto() : null)
                 .unidadMedida(fincaProducto != null && fincaProducto.getProducto() != null
                         ? fincaProducto.getProducto().getUnidadMedida() : null)
                 .stock(stock)

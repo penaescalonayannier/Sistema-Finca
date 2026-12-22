@@ -25,6 +25,7 @@ public class AlmacenFincaProductoDto {
     private String productoCode;
     private String productoName;
     private Double productoPrice;
+    private Double productoPrecioCosto;
     private UnidadMedida unidadMedida;
     private Double stock;
     private Double stockMinimo;

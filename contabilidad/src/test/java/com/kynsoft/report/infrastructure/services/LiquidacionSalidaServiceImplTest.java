@@ -32,6 +32,11 @@ import com.kynsoft.report.infrastructure.repository.query.MovimientoCajaReadData
 import com.kynsoft.report.infrastructure.repository.query.MovimientoCajaDenominacionReadDataJPARepository;
 import com.kynsoft.report.infrastructure.repository.query.SaldoCajaDenominacionReadDataJPARepository;
 import com.kynsoft.report.infrastructure.repository.query.SalidaReadDataJPARepository;
+import com.kynsoft.report.domain.dto.Rol;
+import com.kynsoft.report.infrastructure.security.TenantContext;
+import com.kynsoft.report.infrastructure.security.TenantInfo;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -47,8 +52,20 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 
 class LiquidacionSalidaServiceImplTest {
+
+    @BeforeEach
+    void asAdmin() {
+        TenantContext.set(TenantInfo.builder().rol(Rol.ADMIN).build());
+    }
+
+    @AfterEach
+    void clearTenant() {
+        TenantContext.clear();
+    }
 
     @Test
     void cambiaDenominacionesSinModificarElImporteDeCaja() {
@@ -118,7 +135,7 @@ class LiquidacionSalidaServiceImplTest {
                 liquidacionWrite, aplicacionWrite, aplicacionRead, deudaRead, deudaWrite, detalleWrite,
                 cajaRead, cajaWrite, cajaDenominacionWrite, cajaDenominacionRead, saldoDenominacionWrite,
                 saldoDenominacionRead, entregaWrite, entregaRead, mock(AuditoriaTransaccionalService.class),
-                mock(IRegistroFormasNumeradasService.class));
+                mock(IRegistroFormasNumeradasService.class, RETURNS_DEEP_STUBS));
 
         UUID salidaId = UUID.randomUUID();
         UUID itemId = UUID.randomUUID();
@@ -151,5 +168,10 @@ class LiquidacionSalidaServiceImplTest {
         verify(aplicacionWrite).save(any(LiquidacionItemSalida.class));
         verify(deudaWrite).save(deuda);
         verify(cajaWrite).save(any(MovimientoCaja.class));
+        // The salida comes from the read datasource (detached); saving it would cascade its stale
+        // items and overwrite the item's pagado=true. Only the salida's pagado column is updated.
+        verify(salidaWrite).updatePagado(salidaId, true);
+        verify(salidaWrite, never()).save(any(Salida.class));
+        verify(itemWrite).save(item);
     }
 }

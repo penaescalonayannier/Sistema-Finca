@@ -145,3 +145,15 @@ if [[ "$(columna_existe item_salida cantidad_actividad)" != "t" ]]; then
     PGPASSWORD="$DB_PASSWORD" psql -v ON_ERROR_STOP=1 "$DB_URL" -U "$DB_USER" \
         -f "$SOURCE_DIR/contabilidad/src/main/resources/db/migration/V56__cantidad_actividad_en_item_salida.sql"
 fi
+# V57 es idempotente (IF NOT EXISTS): habilita la sincronización idempotente del POS offline.
+PGPASSWORD="$DB_PASSWORD" psql -v ON_ERROR_STOP=1 "$DB_URL" -U "$DB_USER" \
+    -f "$SOURCE_DIR/contabilidad/src/main/resources/db/migration/V57__salida_pos_id.sql"
+# V58 es idempotente (IF NOT EXISTS): precio de costo del producto y costo unitario por línea de salida.
+PGPASSWORD="$DB_PASSWORD" psql -v ON_ERROR_STOP=1 "$DB_URL" -U "$DB_USER" \
+    -f "$SOURCE_DIR/contabilidad/src/main/resources/db/migration/V58__precio_costo_producto.sql"
+# V59 es idempotente (IF NOT EXISTS): forma de pago (cobro) de las ventas del POS.
+PGPASSWORD="$DB_PASSWORD" psql -v ON_ERROR_STOP=1 "$DB_URL" -U "$DB_USER" \
+    -f "$SOURCE_DIR/contabilidad/src/main/resources/db/migration/V59__pos_cobro.sql"
+# V60 es idempotente (IF NOT EXISTS): billetes entregados como vuelto en cobros del POS.
+PGPASSWORD="$DB_PASSWORD" psql -v ON_ERROR_STOP=1 "$DB_URL" -U "$DB_USER" \
+    -f "$SOURCE_DIR/contabilidad/src/main/resources/db/migration/V60__pos_cobro_desglose_vuelto.sql"

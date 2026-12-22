@@ -29,4 +29,5 @@ public class ItemSalidaResponse {
     private Double indiceConsumoPermisible;
     private Double cantidad;
     private Double precio;
+    private Double costo;
 }

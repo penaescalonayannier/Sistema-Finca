@@ -31,6 +31,10 @@ public class SalidaDto {
     private Double stockActual;
     private LocalDateTime fecha;
     private String observaciones;
+    private String posId; // Optional: local id of the originating POS sale
+    private UUID posCobroId; // Optional: payment of the POS checkout
+    private FormaPago formaPago;
+    private String referenciaPago;
     private Double cantidadTotal;
     private List<ItemSalidaDto> items;
     private Boolean activo;

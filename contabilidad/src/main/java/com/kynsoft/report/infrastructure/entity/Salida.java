@@ -6,6 +6,7 @@ import com.kynsoft.report.domain.dto.TipoSalida;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import com.kynsoft.report.domain.dto.FormaPago;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
@@ -65,6 +66,21 @@ public class Salida {
     @Column(name = "observaciones", length = 500)
     private String observaciones;
 
+    /** Local id of the POS sale that originated this salida; makes POS sync idempotent. */
+    @Column(name = "pos_id", length = 64, unique = true)
+    private String posId;
+
+    /** Payment (cobro) of the POS checkout; shared by every salida of that checkout. */
+    @Column(name = "pos_cobro_id")
+    private UUID posCobroId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "forma_pago", length = 20)
+    private FormaPago formaPago;
+
+    @Column(name = "referencia_pago", length = 100)
+    private String referenciaPago;
+
     @OneToMany(mappedBy = "salida", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<ItemSalida> items = new ArrayList<>();
 
@@ -91,6 +107,10 @@ public class Salida {
         this.fincaProductoId = dto.getFincaProductoId();
         this.fecha = dto.getFecha() != null ? dto.getFecha() : LocalDateTime.now();
         this.observaciones = dto.getObservaciones();
+        this.posId = dto.getPosId();
+        this.posCobroId = dto.getPosCobroId();
+        this.formaPago = dto.getFormaPago();
+        this.referenciaPago = dto.getReferenciaPago();
         this.activo = dto.getActivo() != null ? dto.getActivo() : true;
     }
 
@@ -111,6 +131,10 @@ public class Salida {
                 .stockActual(fincaProducto != null ? fincaProducto.getStock() : null)
                 .fecha(fecha)
                 .observaciones(observaciones)
+                .posId(posId)
+                .posCobroId(posCobroId)
+                .formaPago(formaPago)
+                .referenciaPago(referenciaPago)
                 .cantidadTotal(items != null ? items.stream().mapToDouble(ItemSalida::getCantidad).sum() : 0.0)
                 .activo(activo)
                 .build();

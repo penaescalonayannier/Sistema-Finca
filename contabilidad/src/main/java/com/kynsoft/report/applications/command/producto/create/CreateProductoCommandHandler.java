@@ -40,6 +40,7 @@ public class CreateProductoCommandHandler implements ICommandHandler<CreateProdu
                 .price(command.getPrice())
                 .priceTrabajador(command.getPriceTrabajador())
                 .priceComedor(command.getPriceComedor())
+                .precioCosto(command.getPrecioCosto())
                 .stock(command.getStock())
                 .active(command.getActive())
                 .unidadMedida(command.getUnidadMedida())

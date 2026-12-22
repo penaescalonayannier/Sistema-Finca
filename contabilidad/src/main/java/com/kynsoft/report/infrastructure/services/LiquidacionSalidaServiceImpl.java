@@ -211,7 +211,9 @@ public class LiquidacionSalidaServiceImpl implements ILiquidacionSalidaService {
             return saldoPendiente(item) <= EPSILON;
         });
         salida.setPagado(salidaSaldada);
-        salidaWriteRepository.save(salida);
+        // The salida was read from the read datasource; save() would cascade its stale items and
+        // revert the pagado=true just stored on each settled item.
+        salidaWriteRepository.updatePagado(salida.getId(), salidaSaldada);
         return liquidacion.getId();
     }
 

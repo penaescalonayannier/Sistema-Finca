@@ -14,6 +14,7 @@ public class CreateProductoRequest {
     private Double price;
     private Double priceTrabajador;
     private Double priceComedor;
+    private Double precioCosto;
     private Integer stock;
     private Boolean active;
     private UnidadMedida unidadMedida;

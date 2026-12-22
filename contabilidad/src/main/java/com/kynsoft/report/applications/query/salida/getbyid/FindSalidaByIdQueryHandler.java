@@ -43,12 +43,13 @@ public class FindSalidaByIdQueryHandler implements IQueryHandler<FindSalidaByIdQ
                             item.getIndiceConsumoCalculado(),
                             item.getIndiceConsumoPermisible(),
                             item.getCantidad(),
-                            item.getPrecio()
+                            item.getPrecio(),
+                            item.getCosto()
                     ))
                     .collect(Collectors.toList())
                 : null;
 
-        return new SalidaResponse(
+        SalidaResponse response = new SalidaResponse(
                 dto.getId(),
                 dto.getTipo(),
                 dto.getDestino(),
@@ -64,5 +65,9 @@ public class FindSalidaByIdQueryHandler implements IQueryHandler<FindSalidaByIdQ
                 dto.getCantidadTotal() != null ? dto.getCantidadTotal().doubleValue() : 0.0,
                 items
         );
+        response.setFormaPago(dto.getFormaPago());
+        response.setReferenciaPago(dto.getReferenciaPago());
+        response.setPosCobroId(dto.getPosCobroId());
+        return response;
     }
 }

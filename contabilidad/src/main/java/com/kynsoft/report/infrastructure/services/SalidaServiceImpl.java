@@ -52,6 +52,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
@@ -112,6 +113,15 @@ public class SalidaServiceImpl implements ISalidaService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Optional<UUID> findIdByPosId(String posId) {
+        if (posId == null || posId.isBlank()) {
+            return Optional.empty();
+        }
+        return repositoryCommand.findIdByPosId(posId);
+    }
+
+    @Override
     public UUID create(SalidaDto dto, List<ItemSalidaDto> items) {
         // La entidad Salida usa identificadores UUID asignados por la aplicación.
         // Las salidas creadas fuera del comando estándar (por ejemplo, una salida múltiple)
@@ -155,12 +165,15 @@ public class SalidaServiceImpl implements ISalidaService {
 
         // Obtener el precio según el destino
         Double precio = obtenerPrecioSegunDestino(fincaProducto, dto.getDestino());
+        Double costo = obtenerCostoUnitario(fincaProducto);
 
         // Crear los items y actualizar deudas si es para trabajadores
         for (ItemSalidaDto itemDto : items) {
             itemDto.setId(UUID.randomUUID());
             itemDto.setSalidaId(salida.getId());
             itemDto.setPrecio(precio);
+            // The cost is always taken from the product, never from the client payload.
+            itemDto.setCosto(costo);
             ItemSalida item = new ItemSalida(itemDto);
             itemRepositoryCommand.save(item);
 
@@ -187,7 +200,7 @@ public class SalidaServiceImpl implements ISalidaService {
                         .cantidad(itemDto.getCantidad())
                         .precioUnitario(precio)
                         .importe(valorItem)
-                        .fecha(LocalDateTime.now())
+                        .fecha(salida.getFecha())
                         .activo(true)
                         .pagado(yaPago)
                         .tipoMovimiento(TipoMovimiento.COMPRA)
@@ -346,6 +359,7 @@ public class SalidaServiceImpl implements ISalidaService {
                     .orElseThrow(() -> validationError("fincaProductoId", "No se encontró uno de los productos seleccionados."));
             Hibernate.initialize(fincaProducto.getProducto());
             Double precio = obtenerPrecioSegunDestino(fincaProducto, destino);
+            Double costo = obtenerCostoUnitario(fincaProducto);
             if (destino == DestinoSalida.TRABAJADORES) {
                 for (ItemSalidaDto comprador : linea.getItems()) {
                     ItemSalidaDto itemDto = ItemSalidaDto.builder()
@@ -358,6 +372,7 @@ public class SalidaServiceImpl implements ISalidaService {
                             .trabajadorId(comprador.getTrabajadorId())
                             .cantidad(comprador.getCantidad())
                             .precio(precio)
+                            .costo(costo)
                             .pagado(Boolean.TRUE.equals(comprador.getPagado()))
                             .build();
                     itemRepositoryCommand.save(new ItemSalida(itemDto));
@@ -395,6 +410,7 @@ public class SalidaServiceImpl implements ISalidaService {
                         .cantidadActividad(linea.getCantidadActividad())
                         .cantidad(linea.getCantidad())
                         .precio(precio)
+                        .costo(costo)
                         .build();
                 itemRepositoryCommand.save(new ItemSalida(itemDto));
             }
@@ -522,6 +538,7 @@ public class SalidaServiceImpl implements ISalidaService {
 
         // Obtener el precio según el destino
         Double precio = obtenerPrecioSegunDestino(fincaProducto, dto.getDestino());
+        Double costo = obtenerCostoUnitario(fincaProducto);
 
         // Revertir deudas de items anteriores si el destino era TRABAJADORES
         if (salida.getDestino() == DestinoSalida.TRABAJADORES) {
@@ -542,6 +559,8 @@ public class SalidaServiceImpl implements ISalidaService {
             itemDto.setId(UUID.randomUUID());
             itemDto.setSalidaId(salida.getId());
             itemDto.setPrecio(precio);
+            // The cost is always taken from the product, never from the client payload.
+            itemDto.setCosto(costo);
             ItemSalida item = new ItemSalida(itemDto);
             itemRepositoryCommand.save(item);
 
@@ -798,6 +817,11 @@ public class SalidaServiceImpl implements ISalidaService {
             case COMEDOR -> fincaProducto.getProducto().getPriceComedor();
             default -> fincaProducto.getProducto().getPrice();
         };
+    }
+
+    /** Snapshot of the product's cost price; null when the product has no cost defined. */
+    private Double obtenerCostoUnitario(FincaProducto fincaProducto) {
+        return fincaProducto.getProducto() != null ? fincaProducto.getProducto().getPrecioCosto() : null;
     }
 
     private String emitirFormaSalida(UUID fincaId, TipoSalida tipo, UUID salidaId, LocalDateTime fecha) {

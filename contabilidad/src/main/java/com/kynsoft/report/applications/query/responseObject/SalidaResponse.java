@@ -2,6 +2,7 @@ package com.kynsoft.report.applications.query.responseObject;
 
 import com.kynsoft.share.core.domain.bus.query.IResponse;
 import com.kynsoft.report.domain.dto.DestinoSalida;
+import com.kynsoft.report.domain.dto.FormaPago;
 import com.kynsoft.report.domain.dto.TipoSalida;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -31,6 +32,20 @@ public class SalidaResponse implements IResponse {
     private String observaciones;
     private Double cantidadTotal;
     private List<ItemSalidaResponse> items;
+    /** Payment of the POS checkout; null for salidas without one. */
+    private FormaPago formaPago;
+    private String referenciaPago;
+    private UUID posCobroId;
+
+    // Constructor con items (detalle); los datos del cobro se asignan aparte.
+    public SalidaResponse(UUID id, TipoSalida tipo, DestinoSalida destino, String numero, UUID fincaProductoId,
+                          String fincaCode, String fincaName, String productoCode, String productoName,
+                          Double stockActual, LocalDateTime fecha, String observaciones, Double cantidadTotal,
+                          List<ItemSalidaResponse> items) {
+        this(id, tipo, destino, numero, fincaProductoId, fincaCode, fincaName, productoCode, productoName,
+                stockActual, fecha, observaciones, cantidadTotal);
+        this.items = items;
+    }
 
     // Constructor sin items (para listados)
     public SalidaResponse(UUID id, TipoSalida tipo, DestinoSalida destino, String numero, UUID fincaProductoId,

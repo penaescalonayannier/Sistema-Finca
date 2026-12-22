@@ -25,6 +25,7 @@ public class CreateProductoCommand implements ICommand {
     private Boolean active;
     private UnidadMedida unidadMedida;
     private TipoProducto tipoProducto;
+    private Double precioCosto;
 
     public static CreateProductoCommand fromRequest(CreateProductoRequest request) {
         return new CreateProductoCommand(
@@ -38,7 +39,8 @@ public class CreateProductoCommand implements ICommand {
                 request.getStock(),
                 request.getActive() != null ? request.getActive() : true,
                 request.getUnidadMedida() != null ? request.getUnidadMedida() : UnidadMedida.UND,
-                request.getTipoProducto() != null ? request.getTipoProducto() : TipoProducto.OTROS
+                request.getTipoProducto() != null ? request.getTipoProducto() : TipoProducto.OTROS,
+                request.getPrecioCosto()
         );
     }
 

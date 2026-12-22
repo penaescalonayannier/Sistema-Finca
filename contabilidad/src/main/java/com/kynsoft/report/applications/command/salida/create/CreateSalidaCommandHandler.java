@@ -23,6 +23,11 @@ public class CreateSalidaCommandHandler implements ICommandHandler<CreateSalidaC
                 .fincaProductoId(command.getFincaProductoId())
                 .almacenFincaProductoId(command.getAlmacenFincaProductoId())
                 .observaciones(command.getObservaciones())
+                .posId(command.getPosId())
+                .fecha(command.getFecha())
+                .posCobroId(command.getPosCobroId())
+                .formaPago(command.getFormaPago())
+                .referenciaPago(command.getReferenciaPago())
                 .build();
 
         service.create(dto, command.getItems());

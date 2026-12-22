@@ -67,6 +67,10 @@ public class ItemSalida {
     @Column(name = "precio", nullable = false)
     private Double precio;
 
+    /** Unit cost snapshot of the product at sale time; null when the product had no cost price. */
+    @Column(name = "costo_unitario")
+    private Double costo;
+
     @Column(name = "pagado")
     private Boolean pagado;
 
@@ -84,6 +88,7 @@ public class ItemSalida {
         this.cantidadActividad = dto.getCantidadActividad();
         this.cantidad = dto.getCantidad();
         this.precio = dto.getPrecio();
+        this.costo = dto.getCosto();
         this.pagado = dto.getPagado() != null ? dto.getPagado() : false;
     }
 
@@ -108,6 +113,7 @@ public class ItemSalida {
                         ? labor.getIndiceConsumo().doubleValue() : null)
                 .cantidad(cantidad)
                 .precio(precio)
+                .costo(costo)
                 .pagado(pagado)
                 .build();
     }

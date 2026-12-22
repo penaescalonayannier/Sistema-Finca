@@ -21,6 +21,7 @@ public class ProductoDto {
     private Double price;
     private Double priceTrabajador;//Trabajador
     private Double priceComedor;//Comedor
+    private Double precioCosto;
     private Integer stock;
     private Boolean active;
     private UnidadMedida unidadMedida;
