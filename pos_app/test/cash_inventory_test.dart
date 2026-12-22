@@ -264,7 +264,8 @@ void main() {
       final now = DateTime.now().toIso8601String();
       await v6.insert('products', {'id': 'a', 'code': 'A', 'name': 'Arroz', 'price': 10.0, 'stock': 8.0});
       await v6.insert('cash_sessions',
-          CashSession(id: 'cs', openedAt: DateTime.now(), openedBy: 'ana').toDbMap()..remove('inventory_status'));
+          CashSession(id: 'cs', openedAt: DateTime.now(), openedBy: 'ana').toDbMap()
+            ..removeWhere((key, _) => key == 'inventory_status' || key.startsWith('handover_')));
       await v6.insert('cobros', {
         'id': 'c1', 'forma_pago': 'EFECTIVO', 'total': 20.0, 'recibido': 20.0, 'cambio': 0.0,
         'desglose': '{"20":1}', 'created_at': now, 'caja_id': 'cs',

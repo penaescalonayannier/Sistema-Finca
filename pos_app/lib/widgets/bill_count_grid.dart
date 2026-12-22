@@ -11,11 +11,15 @@ class BillCountGrid extends StatelessWidget {
   final CashCount Function() current;
   final ValueChanged<CashCount> onChanged;
 
+  /// Bills shown, by default all of them.
+  final List<int> bills;
+
   const BillCountGrid({
     super.key,
     required this.keyPrefix,
     required this.current,
     required this.onChanged,
+    this.bills = denominaciones,
   });
 
   Future<void> _editCount(BuildContext context, int denominacion) async {
@@ -42,12 +46,12 @@ class BillCountGrid extends StatelessWidget {
         );
     return Column(
       children: [
-        for (var i = 0; i < denominaciones.length; i += 2)
+        for (var i = 0; i < bills.length; i += 2)
           Row(
             children: [
-              Expanded(child: tile(denominaciones[i])),
+              Expanded(child: tile(bills[i])),
               const SizedBox(width: 6),
-              Expanded(child: tile(denominaciones[i + 1])),
+              Expanded(child: i + 1 < bills.length ? tile(bills[i + 1]) : const SizedBox.shrink()),
             ],
           ),
       ],

@@ -52,9 +52,16 @@ class _CashHistoryScreenState extends State<CashHistoryScreen> {
         leading: Icon(squares ? Icons.check_circle : Icons.error_outline,
             color: squares ? Colors.green : Colors.orange.shade800),
         title: Text(DateFormat('dd/MM/yyyy').format(session.openedAt)),
-        subtitle: Text(squares
-            ? cashResultLabel(difference)
-            : '${cashResultLabel(difference)} ${formatMoney(difference.abs())}'),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(squares
+                ? cashResultLabel(difference)
+                : '${cashResultLabel(difference)} ${formatMoney(difference.abs())}'),
+            if (session.handover != null)
+              Text('Entregado ${formatMoney(session.handover!.total)} a ${session.handover!.recipient}'),
+          ],
+        ),
         trailing: Text(formatMoney(session.countedTotal ?? 0),
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
         onTap: () => Navigator.push(
@@ -114,6 +121,8 @@ class _CashSessionDetailScreenState extends State<CashSessionDetailScreen> {
               countedBills: session.countedBills ?? const {},
               countedCoins: session.countedCoins ?? 0,
             ),
+            const SizedBox(height: 8),
+            CashHandoverCard(session: session),
             if (session.notes != null) ...[
               const SizedBox(height: 8),
               const Text('Observación', style: TextStyle(fontWeight: FontWeight.bold)),

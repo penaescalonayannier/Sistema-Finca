@@ -289,6 +289,42 @@ class _TableNote extends StatelessWidget {
       );
 }
 
+/// Cash given to another person at closing, and what stayed in the drawer.
+class CashHandoverCard extends StatelessWidget {
+  final CashSession session;
+
+  const CashHandoverCard({super.key, required this.session});
+
+  @override
+  Widget build(BuildContext context) {
+    final handover = session.handover;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (handover != null) ...[
+              const _TableTitle('Salida de caja'),
+              Text('Recibió: ${handover.recipient}', key: const Key('handover-recipient')),
+              const SizedBox(height: 4),
+              for (final d in denominaciones.reversed)
+                if ((handover.bills[d] ?? 0) > 0)
+                  CashRow('${handover.bills[d]} × \$$d', formatMoney(d * handover.bills[d]!.toDouble())),
+              if (toCents(handover.coins) > 0) CashRow('Monedas', formatMoney(handover.coins)),
+              const Divider(),
+              CashRow('Entregado', formatMoney(handover.total), valueKey: 'handover-total', bold: true),
+            ],
+            CashRow('Queda en caja', formatMoney(session.remainingTotal),
+                valueKey: 'handover-remaining', bold: true, color: Colors.green.shade800),
+            const _TableNote('Es el saldo inicial propuesto para la próxima apertura.'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// "Cuadra", "Sobrante $x" or "Faltante $x".
 class CashResultBanner extends StatelessWidget {
   final double difference;

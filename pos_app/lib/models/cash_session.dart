@@ -34,6 +34,34 @@ double billsAmount(Map<int, int> bills) =>
 
 double _amount(int cents) => cents / 100;
 
+/// Cash taken out of the drawer at closing and given to another person.
+class CashHandover {
+  final String recipient;
+
+  /// Denomination -> count.
+  final Map<int, int> bills;
+  final double coins;
+
+  const CashHandover({required this.recipient, this.bills = const {}, this.coins = 0});
+
+  double get total => _amount(toCents(billsAmount(bills)) + toCents(coins));
+
+  /// Why it cannot be taken from the counted cash; null when it can.
+  String? problem({required Map<int, int> countedBills, required double countedCoins}) {
+    for (final e in bills.entries) {
+      if (e.value < 0 || e.value > (countedBills[e.key] ?? 0)) {
+        return 'No puede entregar más billetes de \$${e.key} que los contados (${countedBills[e.key] ?? 0}).';
+      }
+    }
+    if (toCents(coins) < 0 || toCents(coins) > toCents(countedCoins)) {
+      return 'No puede entregar más monedas que las contadas.';
+    }
+    if (toCents(total) == 0) return 'Indique el dinero que se entrega.';
+    if (recipient.trim().isEmpty) return 'Escriba quién recibe el dinero.';
+    return null;
+  }
+}
+
 /// One day of the cash drawer (caja): opened with a counted balance and closed
 /// with another count that must match the sales. The expected/counted fields
 /// are the snapshot taken at closing and are null while it is open.
@@ -64,6 +92,9 @@ class CashSession {
   /// Number of payments (one per customer checkout).
   final int? salesCount;
   final String? notes;
+
+  /// Cash taken out at closing; null when everything stayed in the drawer.
+  final CashHandover? handover;
   final InventoryStatus inventoryStatus;
 
   CashSession({
@@ -84,6 +115,7 @@ class CashSession {
     this.transferSales,
     this.salesCount,
     this.notes,
+    this.handover,
     this.inventoryStatus = InventoryStatus.pending,
   }) : id = id ?? const Uuid().v4();
 
@@ -94,6 +126,16 @@ class CashSession {
   double? get countedTotal => countedBills == null
       ? null
       : _amount(toCents(billsAmount(countedBills!)) + toCents(countedCoins ?? 0));
+
+  /// Bills left in the drawer after the closing: counted minus handed over.
+  Map<int, int> get remainingBills => {
+        for (final e in (countedBills ?? const <int, int>{}).entries)
+          if (e.value - (handover?.bills[e.key] ?? 0) > 0) e.key: e.value - (handover?.bills[e.key] ?? 0),
+      };
+
+  double get remainingCoins => _amount(toCents(countedCoins ?? 0) - toCents(handover?.coins ?? 0));
+
+  double get remainingTotal => _amount(toCents(billsAmount(remainingBills)) + toCents(remainingCoins));
 
   /// Whether it was opened on the local day of [now].
   bool isFromDay(DateTime now) =>
@@ -107,6 +149,7 @@ class CashSession {
     required DateTime closedAt,
     required String closedBy,
     String? notes,
+    CashHandover? handover,
   }) {
     final check = CashCheck(expectation: expectation, bills: countedBills, coins: countedCoins);
     return CashSession(
@@ -127,6 +170,7 @@ class CashSession {
       transferSales: expectation.transferSales,
       salesCount: expectation.salesCount,
       notes: notes,
+      handover: handover,
       inventoryStatus: inventoryStatus,
     );
   }
@@ -154,6 +198,9 @@ class CashSession {
         'transfer_sales': transferSales,
         'sales_count': salesCount,
         'notes': notes,
+        'handover_to': handover?.recipient,
+        'handover_bills': _encode(handover?.bills),
+        'handover_coins': handover?.coins,
         'inventory_status': inventoryStatus.name,
       };
 
@@ -177,6 +224,13 @@ class CashSession {
       transferSales: amount('transfer_sales'),
       salesCount: map['sales_count'] as int?,
       notes: map['notes'] as String?,
+      handover: map['handover_to'] == null
+          ? null
+          : CashHandover(
+              recipient: map['handover_to'] as String,
+              bills: parseBills(map['handover_bills'] as String?) ?? const {},
+              coins: amount('handover_coins') ?? 0,
+            ),
       inventoryStatus: InventoryStatus.fromDb(map['inventory_status'] as String?),
     );
   }

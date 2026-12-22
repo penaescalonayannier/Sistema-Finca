@@ -16,7 +16,8 @@ class DatabaseService {
   /// v6: cash_sessions table and cobros.caja_id (nullable).
   /// v7: cash_session_inventory table, cash_sessions.inventory_status and
   /// sales.caja_id (both nullable).
-  static const int _schemaVersion = 7;
+  /// v8: cash_sessions.handover_to, handover_bills and handover_coins (nullable).
+  static const int _schemaVersion = 8;
 
   @visibleForTesting
   static const int schemaVersion = _schemaVersion;
@@ -169,9 +170,17 @@ class DatabaseService {
     }
     if (oldVersion < 6) {
       await _createCashSessionsTable(db); // already includes every later column
-    } else if (oldVersion < 7) {
-      // Existing sessions keep it NULL (inventory not supported).
-      await db.execute('ALTER TABLE cash_sessions ADD COLUMN inventory_status TEXT');
+    } else {
+      if (oldVersion < 7) {
+        // Existing sessions keep it NULL (inventory not supported).
+        await db.execute('ALTER TABLE cash_sessions ADD COLUMN inventory_status TEXT');
+      }
+      if (oldVersion < 8) {
+        // Existing sessions keep them NULL (nothing was handed over).
+        await db.execute('ALTER TABLE cash_sessions ADD COLUMN handover_to TEXT');
+        await db.execute('ALTER TABLE cash_sessions ADD COLUMN handover_bills TEXT');
+        await db.execute('ALTER TABLE cash_sessions ADD COLUMN handover_coins REAL');
+      }
     }
     if (oldVersion < 7) {
       // Sales paid into a v6 session are linked through their cobro.
@@ -225,7 +234,10 @@ class DatabaseService {
         transfer_sales REAL,
         sales_count INTEGER,
         notes TEXT,
-        inventory_status TEXT
+        inventory_status TEXT,
+        handover_to TEXT,
+        handover_bills TEXT,
+        handover_coins REAL
       )
     ''');
     await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_cash_sessions_single_open '
@@ -672,8 +684,8 @@ class DatabaseService {
 
   /// Closes the session with the counted cash. The expectation is recomputed
   /// here, inside the transaction, and stored as the closing snapshot together
-  /// with the final inventory. A
-  /// difference in the total requires [notes].
+  /// with the final inventory. A difference in the total requires [notes].
+  /// The [handover] is taken from the counted cash, after the comparison.
   Future<CashSession> closeCashSession({
     required String id,
     required Map<int, int> countedBills,
@@ -681,7 +693,10 @@ class DatabaseService {
     required DateTime closedAt,
     required String closedBy,
     String? notes,
+    CashHandover? handover,
   }) async {
+    final problem = handover?.problem(countedBills: countedBills, countedCoins: countedCoins);
+    if (problem != null) throw CashSessionException(problem);
     final db = await database;
     return db.transaction((txn) async {
       final session = await _openSession(txn);
@@ -696,6 +711,7 @@ class DatabaseService {
         closedAt: closedAt,
         closedBy: closedBy,
         notes: trimmed.isEmpty ? null : trimmed,
+        handover: handover,
       );
       if (toCents(closed.difference!) != 0 && closed.notes == null) {
         throw const CashSessionException('La caja no cuadra: escriba una observación para cerrarla.');
@@ -708,15 +724,66 @@ class DatabaseService {
   }
 
   /// Closed sessions, newest first.
-  Future<List<CashSession>> getClosedCashSessions() async {
+  Future<List<CashSession>> getClosedCashSessions({int? limit}) async {
     final db = await database;
     final rows = await db.query(
       'cash_sessions',
       where: 'status = ?',
       whereArgs: [CashSession.statusClosed],
       orderBy: 'closed_at DESC',
+      limit: limit,
     );
     return rows.map(CashSession.fromDbMap).toList();
+  }
+
+  // ============ TEST TOOLS ============
+
+  /// The open caja and the ones opened on the day of [now].
+  static const String _testSessions =
+      "SELECT id FROM cash_sessions WHERE status = '${CashSession.statusOpen}' "
+      'OR (opened_at >= ? AND opened_at < ?)';
+
+  /// Sales of the day plus every sale of those cajas.
+  static const String _testSales =
+      '((created_at >= ? AND created_at < ?) OR caja_id IN ($_testSessions))';
+
+  /// What [resetTestDay] would delete; [synced] sales stay on the server.
+  Future<({int sales, int synced, int sessions})> getTestDayCounts({DateTime? now}) async {
+    final db = await database;
+    final day = _rangeArgs(DayRange.today(now));
+    final sales = (await db.rawQuery(
+            "SELECT COUNT(*) AS total, COALESCE(SUM(sync_status = 'synced'), 0) AS synced "
+            'FROM sales WHERE $_testSales',
+            [...day, ...day]))
+        .single;
+    final sessions = await db.rawQuery(_testSessions, day);
+    return (sales: sales['total'] as int, synced: sales['synced'] as int, sessions: sessions.length);
+  }
+
+  /// Only for test builds: deletes the sales of the day and its cajas, even an
+  /// open one. The stock of unsynced sales goes back to the products; synced
+  /// ones were already deducted by the server, which is never changed.
+  Future<void> resetTestDay({DateTime? now}) async {
+    final db = await database;
+    final day = _rangeArgs(DayRange.today(now));
+    final args = [...day, ...day];
+    await db.transaction((txn) async {
+      final sold = await txn.rawQuery(
+          'SELECT product_id, SUM(quantity) AS quantity FROM sale_items '
+          'WHERE sale_id IN (SELECT id FROM sales WHERE $_testSales AND $_unsyncedWhere) GROUP BY product_id',
+          args);
+      for (final row in sold) {
+        await txn.rawUpdate(
+            'UPDATE products SET stock = stock + ? WHERE id = ?', [row['quantity'], row['product_id']]);
+      }
+      await txn.rawDelete('DELETE FROM sale_items WHERE sale_id IN (SELECT id FROM sales WHERE $_testSales)', args);
+      await txn.rawDelete('DELETE FROM sales WHERE $_testSales', args);
+      await txn.rawDelete('DELETE FROM cobros WHERE id NOT IN '
+          '(SELECT cobro_id FROM sales WHERE cobro_id IS NOT NULL) '
+          'AND ((created_at >= ? AND created_at < ?) OR caja_id IN ($_testSessions))', args);
+      await txn.rawDelete('DELETE FROM cash_session_inventory WHERE session_id IN ($_testSessions)', day);
+      await txn.rawDelete('DELETE FROM cash_sessions WHERE id IN ($_testSessions)', day);
+    });
   }
 
   // ============ SYNC LOG ============

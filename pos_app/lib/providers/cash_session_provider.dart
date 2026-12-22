@@ -12,12 +12,16 @@ class CashSessionProvider extends ChangeNotifier {
   CashSessionProvider({DateTime Function() now = DateTime.now}) : _now = now;
 
   CashSession? _session;
+  CashSession? _lastClosed;
   CashExpectation? _expectation;
   List<Product> _catalog = const [];
   List<InventoryLine>? _inventory;
   bool _isLoaded = false;
 
   CashSession? get session => _session;
+
+  /// Latest closed session: what it left in the drawer is the next opening.
+  CashSession? get lastClosed => _lastClosed;
   CashExpectation? get expectation => _expectation;
 
   /// Products held, sorted by name; what an opening would record.
@@ -43,6 +47,7 @@ class CashSessionProvider extends ChangeNotifier {
     final inventory = session == null ? null : await _db.getSessionInventory(session.id);
     _catalog = (await _db.getProducts())
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    _lastClosed = (await _db.getClosedCashSessions(limit: 1)).firstOrNull;
     _expectation = expectation;
     _inventory = inventory;
     _session = session;
@@ -66,6 +71,7 @@ class CashSessionProvider extends ChangeNotifier {
     required double coins,
     required String user,
     String? notes,
+    CashHandover? handover,
   }) async {
     final session = _session;
     if (session == null) throw const CashSessionException('No hay una caja abierta.');
@@ -76,6 +82,7 @@ class CashSessionProvider extends ChangeNotifier {
       closedAt: _now(),
       closedBy: user,
       notes: notes,
+      handover: handover,
     );
     await refresh();
     return closed;
