@@ -6,6 +6,7 @@ public enum UnidadMedida {
     LB("Libra", "Peso"),
     Lbs("Libras", "Peso"),
     QQ("Quintal", "Peso"),
+    T("Tonelada", "Peso"),
     L("Litro", "Volumen"),
     Lts("Litros", "Volumen"),
     ML("Mililitro", "Volumen"),
